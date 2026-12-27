@@ -3,6 +3,8 @@
 流して使うインターバルタイマーの動画を、[HyperFrames](https://github.com/heygen-com/hyperframes) で作るコードです。
 自由に使ってください。
 
+できあがった動画（30秒・5秒 × 100セット、60分）: https://youtu.be/jLumqEw5w4A
+
 既定の並びは、準備10秒 → WORK 30秒と INTERVAL 5秒の繰り返し → クールダウン1分30秒 → 終了画面5秒です。
 最後の WORK の後は、INTERVAL を挟まずにクールダウンへ入ります。100セットで、動画がちょうど60分になります。
 
