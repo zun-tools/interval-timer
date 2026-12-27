@@ -1,7 +1,7 @@
-# tabata-timer
+# interval-timer
 
 流して使うインターバルタイマーの動画を、[HyperFrames](https://github.com/heygen-com/hyperframes) で作るコードです。
-自分用に作った物ですが、自由に使ってください。
+自由に使ってください。
 
 既定の並びは、準備10秒 → WORK 30秒と INTERVAL 5秒の繰り返し → クールダウン1分30秒 → 終了画面5秒です。
 最後の WORK の後は、INTERVAL を挟まずにクールダウンへ入ります。100セットで、動画がちょうど60分になります。
@@ -14,13 +14,13 @@
 ## 使い方
 
 ```bash
-git clone https://github.com/zun-tools/tabata-timer.git
-cd tabata-timer
+git clone https://github.com/zun-tools/interval-timer.git
+cd interval-timer
 
 python3 build.py --sets 5
 cd out/30-5x5
 npx hyperframes check
-npx hyperframes render --quality delivery -o tabata.mp4
+npx hyperframes render --quality delivery -o timer.mp4
 ```
 
 `--sets 100` で60分版になります。時間は秒で変えられます。

@@ -1,4 +1,4 @@
-"""タバタタイマーの HyperFrames プロジェクトを作る。
+"""インターバルタイマーの HyperFrames プロジェクトを作る。
 
   python3 build.py --sets 5            → out/30-5x5/
   python3 build.py --sets 100          → out/30-5x100/
@@ -50,7 +50,7 @@ def main():
     json.dump({"$schema": "https://hyperframes.heygen.com/schema/hyperframes.json",
                "paths": {"blocks": "compositions", "components": "compositions/components",
                          "assets": "assets"}}, open(os.path.join(out, "hyperframes.json"), "w"), indent=2)
-    json.dump({"id": f"tabata-{name}", "name": f"tabata-{name}"},
+    json.dump({"id": f"interval-timer-{name}", "name": f"interval-timer-{name}"},
               open(os.path.join(out, "meta.json"), "w"), indent=2)
     json.dump(ev, open(os.path.join(out, "cues.json"), "w"))
     t = total - a.end
