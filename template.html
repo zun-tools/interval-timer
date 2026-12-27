@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 1920px; height: 1080px; overflow: hidden; }
+  #root { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden;
+          font-family: "Outfit", sans-serif; }
+  #ground { position: absolute; inset: 0; }
+  /* 上=全体の時間 / 中央=いまの区間 / 下=セット */
+  #total { position: absolute; left: 96px; top: 54px; width: 1728px; height: 20px; }
+  .time { position: absolute; top: 86px; font-size: 58px; line-height: 70px; font-weight: 700; white-space: nowrap; }
+  #elapsed { left: 96px; }
+  #remain { right: 96px; }
+  #ring { position: absolute; left: 585px; top: 112px; width: 750px; height: 750px; }
+  #mid { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .row { position: absolute; left: 585px; width: 750px; text-align: center; white-space: nowrap; }
+  #label { top: 232px; font-size: 60px; line-height: 90px; font-weight: 700; letter-spacing: 4px; }
+  #digits { top: 330px; height: 300px; line-height: 300px; font-weight: 700; }
+  #digits span { display: inline-block; text-align: center; }
+  #sub { top: 629px; font-size: 50px; line-height: 76px; font-weight: 700; }
+  #sets { position: absolute; left: 96px; top: 890px; width: 1728px; height: 120px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="__TOTAL__"
+     data-width="1920" data-height="1080" data-fps="30">
+  <div id="ground"></div>
+  <svg id="ring" viewBox="0 0 780 780">
+    <circle id="track" cx="390" cy="390" r="366" fill="none" stroke-width="40"/>
+    <circle id="arc" cx="390" cy="390" r="366" fill="none" stroke-width="40"
+            pathLength="1000" transform="rotate(-90 390 390)"/>
+    <path id="check" d="M262 352 L352 442 L518 262" fill="none" stroke-width="34"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div id="mid">
+    <div id="label" class="row"></div>
+    <div id="digits" class="row"></div>
+  </div>
+  <div id="sub" class="row"></div>
+  <svg id="total" viewBox="0 0 1728 20"><clipPath id="pill"><rect width="1728" height="20" rx="10"/></clipPath></svg>
+  <div id="elapsed" class="time"></div>
+  <div id="remain" class="time"></div>
+  <svg id="sets" viewBox="0 0 1728 120"></svg>
+  <audio id="cues" class="clip" src="assets/cues.wav" data-start="0" data-duration="__TOTAL__"
+         data-track-index="2" data-volume="1"></audio>
+</div>
+<script>
+(function () {
+  const C = __CONFIG__;
+  const $ = (id) => document.getElementById(id);
+  const PAPER = [247, 246, 242], INK = [27, 77, 62], LINE = [209, 203, 190];
+  // 広い面は落ち着いた紙色と緑だけ。朱は WORK の輪と名前だけに使う（赤い画面は運動中の気分を下げる報告がある）
+  // WORK と INTERVAL は、色だけでなく地の明るさと言葉でも分かれる
+  const LOOK = {
+    prepare:  { name: "PREPARE",   bg: PAPER,           ink: INK,   accent: [183, 121, 31], track: LINE },
+    work:     { name: "WORK",      bg: PAPER,           ink: INK,   accent: [196, 81, 45],  track: LINE },
+    interval: { name: "INTERVAL",  bg: [147, 194, 154], ink: INK,   accent: INK,            track: [118, 168, 128] },
+    cool:     { name: "COOL DOWN", bg: [228, 239, 224], ink: INK,   accent: [47, 125, 74],  track: [186, 206, 182] },
+    end:      { name: "FINISHED",  bg: [228, 239, 224], ink: INK,   accent: [47, 125, 74],  track: [186, 206, 182] },
+  };
+  const FADE = 0.3, EPS = 1e-4;
+  const mix = (a, b, k) => "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
+  const lum = (c) => c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+    .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const x = lum(a) + 0.05, y = lum(b) + 0.05; return Math.max(x, y) / Math.min(x, y); };
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+  const W = 1728, NS = "http://www.w3.org/2000/svg", BLOCK = 10;
+  const el = (host, tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); $(host).appendChild(e); return e; };
+  // 上の帯: 全体の時間。進みは実際の時間のまま（速く見せる細工はしない）
+  const totalBase = el("total", "rect", { x: 0, y: 0, width: W, height: 20, rx: 10 });
+  const totalFill = el("total", "rect", { x: 0, y: 0, width: 0, height: 20, "clip-path": "url(#pill)" });
+  // 下の段: いまの10セット。済み=濃い緑・いま=朱・次=枠・まだ=薄い。動くのは輪と上の帯だけにする
+  const slots = Math.min(BLOCK, C.sets), GAP = 12, SW = (W - GAP * (slots - 1)) / slots, segs = [];
+  for (let i = 0; i < slots; i++) {
+    const x = i * (SW + GAP);
+    const base = el("sets", "rect", { x: x + 3, y: 3, width: SW - 6, height: 36, rx: 8, "stroke-width": 6 });
+    const num = el("sets", "text", { x: x + SW / 2, y: 94, "text-anchor": "middle", "font-size": 52, "font-weight": 700 });
+    segs.push({ base, num });
+  }
+  const works = C.phases.filter((p) => p.kind === "work");
+
+  const put = (id, s) => { const e = $(id); if (e.dataset.v !== s) { e.dataset.v = s; e.textContent = s; } };
+  function digits(s, size) {
+    const e = $("digits"), key = s + size;
+    if (e.dataset.v === key) return;
+    e.dataset.v = key;
+    e.style.fontSize = size + "px";
+    e.innerHTML = [...s].map((c) => '<span style="width:' + (c === ":" ? 0.3 : 0.64) + 'em">' + c + "</span>").join("");
+  }
+
+  function draw(raw) {
+    const t = Math.min(raw + EPS, C.total - EPS);
+    let i = C.phases.findIndex((p) => t < p.start + p.dur);
+    const p = C.phases[i], prev = C.phases[Math.max(0, i - 1)], next = C.phases[i + 1];
+    const A = LOOK[prev.kind], B = LOOK[p.kind];
+    const k = i === 0 ? 1 : Math.min(1, (t - p.start) / FADE);
+    // 地はなめらかに変え、文字と輪は読める側へ一度で切り替える（途中で文字が霞まない）
+    const ground = A.bg.map((v, j) => v + (B.bg[j] - v) * k);
+    const F = contrast(B.ink, ground) >= contrast(A.ink, ground) ? B : A;
+    const bg = mix(ground, ground, 0), ink = mix(F.ink, F.ink, 0), accent = mix(F.accent, F.accent, 0);
+    const track = mix(A.track, B.track, k);
+    const done = p.kind === "end";
+
+    $("ground").style.background = bg;
+    const soft = mix(F.ink, ground, 0.24);
+    ["label", "digits", "sub"].forEach((id) => { $(id).style.color = ink; });
+    if (p.kind === "work" || p.kind === "prepare") $("label").style.color = accent;
+    // 下の1行が無いクールダウンは、名前と数字を輪の中央へ寄せる
+    $("mid").style.transform = p.kind === "cool" ? "translateY(71px)" : "none";
+    $("track").style.stroke = track;
+    $("arc").style.stroke = accent;
+    $("check").style.stroke = accent;
+    $("check").style.opacity = done ? 1 : 0;
+
+    const left = p.start + p.dur - t, sec = Math.ceil(left);
+    const frac = done ? 1 : Math.max(0, left / p.dur);
+    $("arc").style.strokeDasharray = (frac * 1000).toFixed(2) + " 1000";
+
+    put("label", done ? "" : B.name);
+    if (done) digits("", 0); else if (p.kind === "cool") digits(mmss(sec), 250); else digits(String(sec), 340);
+    const setText = (n) => "SET " + n + " / " + C.sets;
+    put("sub", done ? B.name : p.kind === "prepare" ? "PLAY AT 1× SPEED" : p.kind === "work" ? setText(p.set)
+      : next.kind === "work" ? "NEXT  " + setText(next.set)
+      : next.kind === "cool" ? "NEXT  COOL DOWN" : "");
+
+    // 全体: 前半は「済んだ時間」、後半は「残り」を濃く出す（小さい方を見る方が続けやすい）
+    const now = Math.min(t, C.timer), half = now < C.timer / 2;
+    put("elapsed", "Elapsed  " + mmss(Math.floor(now)));
+    put("remain", "Remaining  " + mmss(Math.ceil(C.timer - now)));
+    $("elapsed").style.color = half ? ink : soft;
+    $("remain").style.color = half ? soft : ink;
+    totalBase.style.fill = track;
+    totalFill.style.fill = ink;
+    totalFill.setAttribute("width", ((now / C.timer) * W).toFixed(2));
+
+    // セット: クールダウン以降は最後の10セットが埋まったまま
+    const cur = p.set || (p.kind === "prepare" ? 1 : C.sets);
+    const first = Math.min(Math.floor((cur - 1) / BLOCK) * BLOCK, C.sets - slots);
+    segs.forEach((s, j) => {
+      const w = works[first + j], end = w.start + w.dur;
+      const state = t >= end ? "done" : t >= w.start ? "now" : next && next.set === w.set && p.kind !== "work" ? "next" : "yet";
+      const color = state === "done" ? ink : state === "now" ? accent : track;
+      s.base.style.fill = color;
+      s.base.style.stroke = state === "next" ? ink : color;
+      if (s.num.textContent !== String(w.set)) s.num.textContent = w.set;
+      s.num.style.fill = state === "now" || state === "next" ? ink : soft;
+    });
+  }
+
+  // 時刻そのものを動かし、毎フレームは時刻だけから描く
+  const clock = { _t: 0, get t() { return this._t; }, set t(v) { this._t = v; draw(v); } };
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo(clock, { t: 0 }, { t: C.total, duration: C.total, ease: "none" }, 0);
+  draw(0);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+})();
+</script>
+</body>
+</html>
