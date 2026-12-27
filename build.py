@@ -23,7 +23,8 @@ def phases(a):
     add("prepare", a.prepare)
     for n in range(1, a.sets + 1):
         add("work", a.work, n)
-        add("interval", a.interval, n)
+        if n < a.sets:      # 最後の WORK の後は、休まずクールダウンへ
+            add("interval", a.interval, n)
     add("cool", a.cooldown)
     add("end", a.end)
     return out, t
@@ -33,12 +34,14 @@ def main():
     ap = argparse.ArgumentParser()
     for k, v in dict(sets=5, work=30, interval=5, prepare=10, cooldown=90, end=5).items():
         ap.add_argument(f"--{k}", type=int, default=v)
+    ap.add_argument("--half-cue", action=argparse.BooleanOptionalAction, default=True,
+                    help="WORK の真ん中で小さく1つ鳴らす")
     a = ap.parse_args()
     ph, total = phases(a)
     name = f"{a.work}-{a.interval}x{a.sets}"
     out = os.path.join(HERE, "out", name)
     os.makedirs(os.path.join(out, "assets"), exist_ok=True)
-    ev = cues.render(os.path.join(out, "assets", "cues.wav"), ph, total)
+    ev = cues.render(os.path.join(out, "assets", "cues.wav"), ph, total, a.half_cue)
     cfg = {"sets": a.sets, "work": a.work, "interval": a.interval, "phases": ph,
            "timer": total - a.end, "total": total}
     html = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()

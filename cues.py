@@ -76,10 +76,12 @@ def make():
         "pre_start": [level(note(C5, 0.16, 0.055, 0), g) for g in (-15, -13, -11)],
         # 終わる前の3・2・1（低く・小さく。運動の邪魔をしない）
         "pre_end": [level(note(G4, 0.16, 0.060, 0), g) for g in (-18, -16, -14)],
+        # WORK の真ん中: 1つだけ・長めの余韻（左右の入れ替えなどに。短く刻む3・2・1と間違えない）
+        "half": level(note(E5, 1.0, 0.32, 0), -15),
     }
 
 
-def render(path, phases, total):
+def render(path, phases, total, half=True):
     """phases = [{kind, start, dur}]。全長の1本の WAV にする。"""
     c = make()
     buf = array.array("h", bytes(2 * int(SR * total)))
@@ -98,6 +100,8 @@ def render(path, phases, total):
         head = {"work": "start", "interval": "end", "cool": "cool", "end": "finish"}.get(p["kind"])
         if head:
             put(p["start"], c[head], head)
+        if half and p["kind"] == "work":
+            put(p["start"] + p["dur"] / 2, c["half"], "half")
         # 次が WORK のときと、WORK が終わるときだけ数える。クールダウンの前後は数えない
         count = "pre_start" if nxt == "work" else "pre_end" if p["kind"] == "work" else None
         if count:
