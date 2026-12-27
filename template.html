@@ -19,7 +19,8 @@
   .row { position: absolute; left: 585px; width: 750px; text-align: center; white-space: nowrap; }
   #label { top: 214px; font-size: 60px; line-height: 90px; font-weight: 700; letter-spacing: 4px; }
   #digits { top: 308px; height: 300px; line-height: 300px; font-weight: 700; }
-  #digits span { display: inline-block; text-align: center; }
+  #digits span, .num span { display: inline-block; text-align: center; }
+  .num { margin-left: 20px; }
   /* 下の2行: 小さい見出し（SET・NEXT SET）と、大きい中身（41 / 100） */
   #cap { top: 634px; font-size: 36px; line-height: 44px; font-weight: 700; letter-spacing: 3px; }
   #sub { top: 676px; font-size: 60px; line-height: 70px; font-weight: 700; }
@@ -47,8 +48,8 @@
   <div id="sub" class="row"></div>
   </div>
   <svg id="total" viewBox="0 0 1728 20"><clipPath id="pill"><rect width="1728" height="20" rx="10"/></clipPath></svg>
-  <div id="elapsed" class="time"></div>
-  <div id="remain" class="time"></div>
+  <div id="elapsed" class="time">Elapsed<span id="elapsedNum" class="num"></span></div>
+  <div id="remain" class="time">Remaining<span id="remainNum" class="num"></span></div>
   <audio id="cues" class="clip" src="assets/cues.wav" data-start="0" data-duration="__TOTAL__"
          data-track-index="2" data-volume="1"></audio>
 </div>
@@ -83,13 +84,17 @@
   const mainFill = bar(0, 0, rgb(INK)), coolFill = bar(coolX + GAP, 0, rgb(GREEN));
 
   const put = (id, s) => { const e = $(id); if (e.dataset.v !== s) { e.dataset.v = s; e.textContent = s; } };
-  function digits(s, size) {
-    const e = $("digits"), key = s + size;
-    if (e.dataset.v === key) return;
-    e.dataset.v = key;
-    e.style.fontSize = size + "px";
+  // 数字は1文字ずつ同じ幅の枠に入れる（1 と 0 の幅の差で、文字が秒ごとに揺れない）
+  function cells(id, s) {
+    const e = $(id);
+    if (e.dataset.v === s) return;
+    e.dataset.v = s;
     e.innerHTML = [...s].map((c) => '<span style="width:' + (c === ":" ? 0.3 : 0.64) + 'em">' + c + "</span>").join("");
   }
+  const digits = (s, size) => { $("digits").style.fontSize = size + "px"; cells("digits", s); };
+  // 桁が減っても（10:00 → 9:59）見出しが動かないよう、いちばん長い桁数ぶんの枠を取る
+  const SLOTS = mmss(C.timer).length;
+  const showTime = (id, sec) => cells(id, mmss(sec).padStart(SLOTS, "\u00a0"));
 
   function draw(raw) {
     const t = Math.min(raw + EPS, C.total - EPS);
@@ -125,8 +130,8 @@
 
     // 全体: 前半は「済んだ時間」、後半は「残り」を濃く出す（小さい方を見る方が続けやすい）
     const now = Math.min(t, C.timer), half = now < C.timer / 2;
-    put("elapsed", "Elapsed  " + mmss(Math.floor(now)));
-    put("remain", "Remaining  " + mmss(Math.ceil(C.timer - now)));
+    showTime("elapsedNum", Math.floor(now));
+    showTime("remainNum", Math.ceil(C.timer - now));
     $("elapsed").style.color = half ? ink : soft;
     $("remain").style.color = half ? soft : ink;
     const at = (now / C.timer) * W;
