@@ -75,8 +75,12 @@
   const W = 1728, NS = "http://www.w3.org/2000/svg";
   const el = (host, tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); $(host).appendChild(e); return e; };
   // 上の帯: 全体の時間。進みは実際の時間のまま（速く見せる細工はしない）
-  const totalBase = el("total", "rect", { x: 0, y: 0, width: W, height: 20, rx: 10 });
-  const totalFill = el("total", "rect", { x: 0, y: 0, width: 0, height: 20, "clip-path": "url(#pill)" });
+  // クールダウンの分は、すき間で区切って緑にする（どこまでが運動かが最初から見える）
+  const coolX = (C.phases.find((p) => p.kind === "cool").start / C.timer) * W, GAP = 3;
+  const bar = (x, width, fill) => el("total", "rect", { x, y: 0, width: Math.max(0, width), height: 20, fill, "clip-path": "url(#pill)" });
+  bar(0, coolX - GAP, rgb(LINE));
+  bar(coolX + GAP, W - coolX - GAP, mix(GREEN, PAPER, 0.6));
+  const mainFill = bar(0, 0, rgb(INK)), coolFill = bar(coolX + GAP, 0, rgb(GREEN));
 
   const put = (id, s) => { const e = $(id); if (e.dataset.v !== s) { e.dataset.v = s; e.textContent = s; } };
   function digits(s, size) {
@@ -125,9 +129,9 @@
     put("remain", "Remaining  " + mmss(Math.ceil(C.timer - now)));
     $("elapsed").style.color = half ? ink : soft;
     $("remain").style.color = half ? soft : ink;
-    totalBase.style.fill = track;
-    totalFill.style.fill = ink;
-    totalFill.setAttribute("width", ((now / C.timer) * W).toFixed(2));
+    const at = (now / C.timer) * W;
+    mainFill.setAttribute("width", Math.min(at, coolX - GAP).toFixed(2));
+    coolFill.setAttribute("width", Math.max(0, at - coolX - GAP).toFixed(2));
 
   }
 
