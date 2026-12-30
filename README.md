@@ -3,7 +3,11 @@
 流して使うインターバルタイマーの動画を、[HyperFrames](https://github.com/heygen-com/hyperframes) で作るコードです。
 自由に使ってください。
 
-できあがった動画（30秒・5秒 × 100セット、60分）: https://youtu.be/jLumqEw5w4A
+できあがった動画:
+
+- 30秒・5秒 × 100セット（60分）: https://youtu.be/jLumqEw5w4A
+- 30秒・10秒 × 20セット（13分）: https://youtu.be/JS45R28rVpM
+- 30秒・休憩なし × 10セット（5分）: https://youtu.be/oDmQb1HQsg4
 
 既定の並びは、準備10秒 → WORK 30秒と INTERVAL 5秒の繰り返し → クールダウン1分30秒 → 終了画面5秒です。
 最後の WORK の後は、INTERVAL を挟まずにクールダウンへ入ります。100セットで、動画がちょうど60分になります。
@@ -29,6 +33,12 @@ npx hyperframes render --quality delivery -o timer.mp4
 
 ```bash
 python3 build.py --sets 8 --work 20 --interval 10 --prepare 10 --cooldown 60 --end 5
+```
+
+休憩なし・クールダウンなしにするには、0 を渡します。
+
+```bash
+python3 build.py --sets 10 --interval 0 --cooldown 0
 ```
 
 | ファイル | 中身 |

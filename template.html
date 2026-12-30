@@ -77,7 +77,9 @@
   const el = (host, tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); $(host).appendChild(e); return e; };
   // 上の帯: 全体の時間。進みは実際の時間のまま（速く見せる細工はしない）
   // クールダウンの分は、すき間で区切って緑にする（どこまでが運動かが最初から見える）
-  const coolX = (C.phases.find((p) => p.kind === "cool").start / C.timer) * W, GAP = 3;
+  // クールダウンが無いときは、帯の全部が運動の分
+  const cool = C.phases.find((p) => p.kind === "cool");
+  const GAP = cool ? 3 : 0, coolX = cool ? (cool.start / C.timer) * W : W;
   const bar = (x, width, fill) => el("total", "rect", { x, y: 0, width: Math.max(0, width), height: 20, fill, "clip-path": "url(#pill)" });
   bar(0, coolX - GAP, rgb(LINE));
   bar(coolX + GAP, W - coolX - GAP, mix(GREEN, PAPER, 0.6));

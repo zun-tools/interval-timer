@@ -2,6 +2,7 @@
 
   python3 build.py --sets 5            → out/30-5x5/
   python3 build.py --sets 100          → out/30-5x100/
+  python3 build.py --sets 10 --interval 0 --cooldown 0   休憩なし・クールダウンなし
 """
 import argparse
 import json
@@ -17,6 +18,8 @@ def phases(a):
 
     def add(kind, dur, n=0):
         nonlocal t
+        if dur <= 0:        # 0秒の区間は作らない（休憩なし・クールダウンなし）
+            return
         out.append({"kind": kind, "start": t, "dur": dur, "set": n})
         t += dur
 
